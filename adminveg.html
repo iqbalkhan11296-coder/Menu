@@ -107,6 +107,7 @@ th,td{border-bottom-color:#e9e5da}
 @media(max-width:800px){.topbar{height:66px}.nav{width:100%;border-radius:13px}.navbtn{padding:9px 11px}}
 @media(max-width:470px){.brandmark{height:39px;width:39px}.brandname{font-size:13px}.brandname small{font-size:8px}.nav{gap:5px}.navbtn{font-size:11px;padding:8px 9px}}
 
+.product{cursor:pointer;user-select:none}.quickqty{display:flex;gap:4px;margin-top:8px}.quickqty button{flex:1;border:1px solid #b9ddc8;background:var(--soft);color:var(--green2);border-radius:8px;padding:5px 0;font-size:10px;font-weight:850;line-height:1}.quickqty button:hover{background:var(--green);color:#fff;border-color:var(--green)}.quickqty button:active{transform:scale(.95)}
 </style>
 </head>
 <body>
@@ -293,14 +294,15 @@ function renderCatalog(type){
  const categories=['All',...new Set(db.products.map(p=>p.category))];
  document.getElementById(type+'Cats').innerHTML=categories.map(c=>`<button class="cat ${category===c?'active':''}" data-cat="${c}" data-type="${type}">${c}</button>`).join('');
  const filtered=db.products.filter(p=>(category==='All'||p.category===category)&&p.name.toLowerCase().includes(search));
- document.getElementById(type+'Products').innerHTML=filtered.length?filtered.map(p=>`<button class="product" data-add="${p.id}" data-type="${type}"><div class="prodtop"><span class="emoji"></span><span class="plus">+</span></div><div><div class="prodname">${p.name}</div><div class="prodprice">${type==='retail'?'Retail':'Wholesale'} ${money(p[type])} / ${p.unit}</div></div></button>`).join(''):'<div class="empty">No products found.</div>';
+ document.getElementById(type+'Products').innerHTML=filtered.length?filtered.map(p=>`<div class="product" role="button" tabindex="0" data-add="${p.id}" data-type="${type}"><div class="prodtop"><span class="emoji"></span><span class="plus">+</span></div><div><div class="prodname">${p.name}</div><div class="prodprice">${type==='retail'?'Retail':'Wholesale'} ${money(p[type])} / ${p.unit}</div></div>${p.unit==='kg'?`<div class="quickqty"><button type="button" data-add-qty="0.1" data-id="${p.id}">100g</button><button type="button" data-add-qty="0.25" data-id="${p.id}">250g</button><button type="button" data-add-qty="0.5" data-id="${p.id}">500g</button></div>`:''}</div>`).join(''):'<div class="empty">No products found.</div>';
 }
 ['retail','wholesale'].forEach(type=>{
  document.getElementById(type+'Search').addEventListener('input',()=>renderCatalog(type));
  document.getElementById(type+'Cats').addEventListener('click',e=>{const b=e.target.closest('[data-cat]');if(!b)return;cats[type]=b.dataset.cat;renderCatalog(type);});
- document.getElementById(type+'Products').addEventListener('click',e=>{const b=e.target.closest('[data-add]');if(b)addToCart(type,b.dataset.add);});
+ document.getElementById(type+'Products').addEventListener('click',e=>{const q=e.target.closest('[data-add-qty]');if(q){e.stopPropagation();addToCart(type,q.dataset.id,Number(q.dataset.addQty));return;}const b=e.target.closest('[data-add]');if(b)addToCart(type,b.dataset.add);});
+ document.getElementById(type+'Products').addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('[data-add]')){e.preventDefault();addToCart(type,e.target.dataset.add);}});
 });
-function addToCart(type,id){const line=carts[type].find(x=>x.id===id);if(line)line.qty=+(line.qty+1).toFixed(3);else carts[type].push({id,qty:1});renderCart(type);}
+function addToCart(type,id,amt=1){const line=carts[type].find(x=>x.id===id);if(line)line.qty=+(line.qty+amt).toFixed(3);else carts[type].push({id,qty:amt});renderCart(type);}
 function updatePrice(id,type,value){
  if(value.trim()==='')return;const n=Number(value);if(!Number.isFinite(n)||n<0){notify('Enter a valid price.');return;}
  const p=product(id);if(!p)return;p[type]=n;p.updated_at=new Date().toISOString();saveDB();
