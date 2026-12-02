@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Shop Ledger — Credit & Balance Tracker</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{--ink:#20242b;--muted:#78808c;--line:#e7e9ee;--bg:#f5f6f8;--card:#fff;--accent:#5636a5;--accent2:#7456c8;--green:#16845b;--red:#c34b53;--gold:#d9a441}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+button,input,select,textarea{font:inherit}button{cursor:pointer;border:0;border-radius:10px;padding:10px 14px;font-weight:650}
+.top{background:#211a35;color:#fff;padding:22px max(18px,calc((100% - 1180px)/2));display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:12px}.mark{width:42px;height:42px;border-radius:13px;background:linear-gradient(135deg,#9b80ec,#5437a3);display:grid;place-items:center;font-size:21px}.brand h1{font-size:19px;margin:0;letter-spacing:.2px}.brand p{margin:2px 0 0;color:#c8c0da;font-size:12px}
+.top-actions{display:flex;gap:8px;flex-wrap:wrap}.top button{background:#3a3150;color:white;border:1px solid #514765}.top button.primary{background:#8768d2;border-color:#8768d2}
+.wrap{max-width:1180px;margin:24px auto;padding:0 18px}.toolbar{display:flex;justify-content:space-between;align-items:end;gap:12px;flex-wrap:wrap;margin-bottom:18px}.eyebrow{color:var(--muted);font-size:11px;font-weight:800;letter-spacing:1.2px;text-transform:uppercase}.toolbar h2{font-size:24px;margin:3px 0 0}.filters{display:flex;gap:8px;flex-wrap:wrap;align-items:end}.field{display:flex;flex-direction:column;gap:5px}.field label{font-size:11px;color:var(--muted);font-weight:750}.field input,.field select,.field textarea{border:1px solid var(--line);border-radius:9px;background:#fff;padding:10px 11px;min-width:130px;color:var(--ink);outline:none}.field input:focus,.field select:focus,.field textarea:focus{border-color:var(--accent2);box-shadow:0 0 0 3px #7456c81c}
+.btn{background:#eeeaf8;color:var(--accent)}.btn.primary{background:var(--accent);color:white}.btn.ghost{background:#f0f1f4;color:#414752}.btn.danger{background:#fff0f0;color:var(--red)}.btn.small{padding:7px 10px;font-size:12px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:18px}.stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;box-shadow:0 3px 12px #20242b05}.stat .label{color:var(--muted);font-size:12px;font-weight:650}.stat .value{font-size:23px;font-weight:800;margin-top:7px;letter-spacing:-.5px}.stat .hint{font-size:11px;color:var(--muted);margin-top:3px}.stat.purple{border-top:3px solid var(--accent2)}.stat.green{border-top:3px solid var(--green)}.stat.red{border-top:3px solid var(--red)}.stat.gold{border-top:3px solid var(--gold)}
+.layout{display:grid;grid-template-columns:310px 1fr;gap:16px;align-items:start}.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}.panel-head{padding:15px 16px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:8px}.panel-head h3{margin:0;font-size:14px}.panel-body{padding:12px}
+.shop-list{display:flex;flex-direction:column;gap:7px}.shop{width:100%;text-align:left;background:#fff;border:1px solid transparent;padding:12px;display:flex;justify-content:space-between;align-items:center;gap:8px;color:var(--ink)}.shop:hover{background:#f8f6fc}.shop.active{background:#f1edfb;border-color:#d9cff3}.shop-name{font-weight:750}.shop-meta{font-size:11px;color:var(--muted);margin-top:3px}.shop-bal{font-weight:800;font-size:12px;white-space:nowrap}.empty{padding:28px 12px;text-align:center;color:var(--muted);font-size:13px}
+.content-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:15px 16px;border-bottom:1px solid var(--line)}.content-head h3{margin:0;font-size:17px}.content-head p{margin:3px 0 0;color:var(--muted);font-size:12px}.table-wrap{overflow:auto}table{width:100%;border-collapse:collapse;min-width:620px}th,td{text-align:left;padding:12px 14px;border-bottom:1px solid #eef0f3;white-space:nowrap}th{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.7px;background:#fafbfc}td{font-size:13px}td.num{text-align:right;font-variant-numeric:tabular-nums}th.num{text-align:right}.credit{color:var(--red);font-weight:700}.paid{color:var(--green);font-weight:700}.balance{font-weight:800}.row-actions{display:flex;gap:5px}.footnote{color:var(--muted);font-size:11px;padding:12px 15px}
+.overlay{position:fixed;inset:0;background:#17142180;display:none;align-items:center;justify-content:center;padding:16px;z-index:5}.overlay.show{display:flex}.modal{width:min(460px,100%);background:white;border-radius:16px;box-shadow:0 20px 70px #0003;overflow:hidden}.modal-head{padding:17px 19px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}.modal-head h3{margin:0;font-size:16px}.close{background:#f0f1f4;color:#555;padding:6px 10px}.modal-body{padding:18px;display:grid;gap:12px}.modal-body .field input,.modal-body .field select{width:100%}.modal-actions{display:flex;justify-content:flex-end;gap:8px;padding:0 18px 18px}.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.form-grid .wide{grid-column:1/-1}.notice{background:#f5f2fc;color:#5c4a88;border-radius:9px;padding:10px 12px;font-size:11px}
+@media(max-width:800px){.stats{grid-template-columns:repeat(2,1fr)}.layout{grid-template-columns:1fr}.shop-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.shop{min-width:0}.shop-bal{font-size:11px}}
+@media(max-width:480px){.stats{gap:8px}.stat{padding:12px}.stat .value{font-size:19px}.shop-list{grid-template-columns:1fr 1fr}.filters{width:100%}.filters .field{flex:1}.filters input{min-width:0;width:100%}.toolbar h2{font-size:21px}}
+</style>
+</head>
+<body>
+<header class="top"><div class="brand"><div class="mark">₹</div><div><h1>SHOP LEDGER</h1><p>Credit · Payments · Outstanding balance</p></div></div><div class="top-actions"><button onclick="exportData()">Export backup</button><button onclick="document.getElementById('importFile').click()">Import backup</button><button class="primary" onclick="openShopModal()">＋ Add shop</button><input id="importFile" type="file" accept="application/json" hidden onchange="importData(event)"></div></header>
+<main class="wrap">
+ <div id="syncStatus" class="notice" style="margin-bottom:14px">Supabase is not configured yet — using this browser's local storage. Add your Project URL and anon key in the connection settings.</div>
+ <section class="panel" style="margin-bottom:16px">
+  <div class="panel-head"><h3>Supabase connection</h3><button class="btn ghost small" onclick="toggleConnection()">Connection settings</button></div>
+  <div id="connectionPanel" class="panel-body" style="display:none">
+   <div class="form-grid">
+    <div class="field wide"><label>PROJECT URL</label><input id="supabaseUrl" type="url" placeholder="https://your-project.supabase.co"></div>
+    <div class="field wide"><label>ANON / PUBLISHABLE KEY</label><input id="supabaseKey" type="password" placeholder="Paste your Supabase anon or publishable key"></div>
+   </div>
+   <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn primary" onclick="connectSupabase()">Connect & sync</button><button class="btn ghost" onclick="disconnectSupabase()">Use local storage</button></div>
+   <div class="footnote" style="padding-left:0">The URL and anon key are saved in this browser. Never paste a service_role or secret key here.</div>
+  </div>
+ </section>
+ <div class="toolbar"><div><div class="eyebrow">Overview</div><h2>Credit & balance tracker</h2></div><div class="filters"><div class="field"><label>DATE FILTER</label><select id="datePreset"><option value="today">Today</option><option value="yesterday">Yesterday</option><option value="7days">Last 7 days</option><option value="month">This month</option><option value="custom">Custom range</option><option value="all">All time</option></select></div><div class="field custom-date" style="display:none"><label>FROM DATE</label><input type="date" id="fromDate"></div><div class="field custom-date" style="display:none"><label>TO DATE</label><input type="date" id="toDate"></div></div></div>
+ <section class="stats">
+  <div class="stat purple"><div class="label">Total credit given</div><div class="value" id="totalCredit">₹0.00</div><div class="hint">Within selected date range</div></div>
+  <div class="stat green"><div class="label">Total paid</div><div class="value" id="totalPaid">₹0.00</div><div class="hint">Payments received in range</div></div>
+  <div class="stat red"><div class="label">Net movement</div><div class="value" id="netMovement">₹0.00</div><div class="hint">Credit minus payments in range</div></div>
+  <div class="stat gold"><div class="label">Current outstanding</div><div class="value" id="outstanding">₹0.00</div><div class="hint">All-time balance across shops</div></div>
+ </section>
+ <div class="layout">
+  <section class="panel"><div class="panel-head"><h3>Shop accounts</h3><span class="eyebrow" id="shopCount">0 shops</span></div><div class="panel-body"><div class="shop-list" id="shopList"></div></div></section>
+  <section class="panel"><div class="content-head"><div><h3 id="selectedShopName">All shops</h3><p id="selectedShopSub">Combined ledger activity</p></div><div style="display:flex;gap:7px;flex-wrap:wrap"><button class="btn ghost small" id="editShopBtn" style="display:none" onclick="editSelectedShop()">Edit shop</button><button class="btn danger small" id="deleteShopBtn" style="display:none" onclick="deleteSelectedShop()">Delete shop</button><button class="btn primary" onclick="openEntryModal()">＋ Add ledger entry</button></div></div>
+   <div class="table-wrap"><table><thead><tr><th>Date</th><th>Description</th><th class="num">Credit given</th><th class="num">Paid</th><th class="num">Balance</th><th> </th></tr></thead><tbody id="ledgerRows"></tbody></table></div><div class="footnote" id="ledgerFoot">Running balance is calculated chronologically: previous balance + credit − paid.</div>
+  </section>
+ </div>
+</main>
+<div class="overlay" id="shopOverlay"><div class="modal"><div class="modal-head"><h3 id="shopModalTitle">Add shop account</h3><button class="close" onclick="closeModal('shopOverlay')">✕</button></div><div class="modal-body"><div class="field"><label>SHOP / ACCOUNT NAME</label><input id="shopNameInput" placeholder="e.g. ABC Stores"></div><div class="field"><label>CONTACT / NOTE (OPTIONAL)</label><input id="shopNoteInput" placeholder="Phone number or short note"></div></div><div class="modal-actions"><button class="btn ghost" onclick="closeModal('shopOverlay')">Cancel</button><button class="btn primary" onclick="saveShop()">Save shop</button></div></div></div>
+<div class="overlay" id="entryOverlay"><div class="modal"><div class="modal-head"><h3 id="entryModalTitle">Add ledger entry</h3><button class="close" onclick="closeModal('entryOverlay')">✕</button></div><div class="modal-body">
+ <div class="field"><label>SHOP ACCOUNT</label><select id="entryShop"></select></div>
+ <div class="form-grid"><div class="field"><label>DATE</label><input type="date" id="entryDate"></div><div class="field"><label>DESCRIPTION</label><input id="entryDesc" placeholder="Invoice / payment note"></div>
+ <div class="field"><label>CREDIT GIVEN (₹)</label><input type="number" min="0" step="0.01" id="entryCredit" placeholder="0.00"></div><div class="field"><label>PAID (₹)</label><input type="number" min="0" step="0.01" id="entryPaid" placeholder="0.00"></div></div>
+ <div class="notice">Enter credit given, payment received, or both. The running balance is calculated automatically.</div>
+ </div><div class="modal-actions"><button class="btn ghost" onclick="closeModal('entryOverlay')">Cancel</button><button class="btn primary" onclick="saveEntry()">Save entry</button></div></div></div>
+<script>
+const KEY='shop_ledger_v1', CFG='shop_ledger_supabase_config';
+let db=JSON.parse(localStorage.getItem(KEY)||'{"shops":[],"entries":[]}'), selected='all', editingShop=null, editingEntry=null, activePreset='today', supabase=null, cloudMode=false, busy=false;
+const $=id=>document.getElementById(id), money=n=>'₹'+Number(n||0).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
+const savedConfig=JSON.parse(localStorage.getItem(CFG)||'{}');
+if(savedConfig.url)$('supabaseUrl').value=savedConfig.url;
+if(savedConfig.key)$('supabaseKey').value=savedConfig.key;
+const today=()=>new Date().toLocaleDateString('en-CA');
+function persist(){localStorage.setItem(KEY,JSON.stringify(db));render()} 
+function status(msg,ok=false){$('syncStatus').textContent=msg;$('syncStatus').style.background=ok?'#eaf7f0':'#f5f2fc';$('syncStatus').style.color=ok?'#176b4d':'#5c4a88'}
+function toggleConnection(){const p=$('connectionPanel');p.style.display=p.style.display==='none'?'block':'none'}
+async function connectSupabase(){
+ const url=$('supabaseUrl').value.trim(), key=$('supabaseKey').value.trim();
+ if(!url||!key)return alert('Enter your Supabase Project URL and anon/publishable key.');
+ try{
+  supabase=window.supabase.createClient(url,key);status('Connecting to Supabase…');
+  const {data:shops,error:se}=await supabase.from('shop_accounts').select('*').order('created_at');
+  if(se)throw se;
+  const {data:entries,error:ee}=await supabase.from('shop_ledger_entries').select('*').order('entry_date');
+  if(ee)throw ee;
+  db={shops:(shops||[]).map(s=>({id:s.id,name:s.shop_name,note:s.note||''})),entries:(entries||[]).map(e=>({id:e.id,shopId:e.shop_id,date:e.entry_date,description:e.description||'',credit:Number(e.credit_amount||0),paid:Number(e.paid_amount||0),createdAt:new Date(e.created_at||e.entry_date).getTime()}))};
+  cloudMode=true;localStorage.setItem(CFG,JSON.stringify({url,key}));persist();status('Connected to Supabase — changes are saved online and shared across devices.',true);
+  $('connectionPanel').style.display='none';
+ }catch(err){supabase=null;cloudMode=false;status('Connection failed: '+(err.message||String(err)));alert('Could not connect. Make sure you have run the supplied SQL and enabled the policies.\n\n'+(err.message||err))}
+}
+function disconnectSupabase(){supabase=null;cloudMode=false;localStorage.removeItem(CFG);status('Using this browser’s local storage.');}
+async function cloudUpsertShop(shop){
+ if(!cloudMode)return;
+ const {error}=await supabase.from('shop_accounts').upsert({id:shop.id,shop_name:shop.name,note:shop.note||'',updated_at:new Date().toISOString()});
+ if(error){status('Cloud save failed: '+error.message);throw error}
+}
+async function cloudUpsertEntry(e){
+ if(!cloudMode)return;
+ const {error}=await supabase.from('shop_ledger_entries').upsert({id:e.id,shop_id:e.shopId,entry_date:e.date,description:e.description||'',credit_amount:e.credit||0,paid_amount:e.paid||0,updated_at:new Date().toISOString()});
+ if(error){status('Cloud save failed: '+error.message);throw error}
+}
+async function cloudDeleteEntry(id){if(!cloudMode)return;const {error}=await supabase.from('shop_ledger_entries').delete().eq('id',id);if(error)throw error}
+async function cloudDeleteShop(id){if(!cloudMode)return;const {error}=await supabase.from('shop_accounts').delete().eq('id',id);if(error)throw error}
+function dateRange(){
+ const now=new Date(), end=new Date(now.getFullYear(),now.getMonth(),now.getDate()), start=new Date(end);
+ if(activePreset==='yesterday'){start.setDate(start.getDate()-1);end.setDate(end.getDate()-1)}
+ else if(activePreset==='7days')start.setDate(start.getDate()-6);
+ else if(activePreset==='month')start.setDate(1);
+ else if(activePreset==='custom')return {from:$('fromDate').value,to:$('toDate').value};
+ else if(activePreset==='all')return {from:'',to:''};
+ return {from:start.toLocaleDateString('en-CA'),to:end.toLocaleDateString('en-CA')};
+}
+function dateOk(d){const r=dateRange();return (!r.from||d>=r.from)&&(!r.to||d<=r.to)}
+function shopEntries(id){return db.entries.filter(e=>e.shopId===id).sort((a,b)=>a.date.localeCompare(b.date)||a.createdAt-b.createdAt)}
+function balanceFor(id){return shopEntries(id).reduce((s,e)=>s+Number(e.credit||0)-Number(e.paid||0),0)}
+function render(){
+ const shops=db.shops, entries=db.entries.filter(e=>(selected==='all'||e.shopId===selected)&&dateOk(e.date));
+ const credit=entries.reduce((s,e)=>s+ +e.credit,0),paid=entries.reduce((s,e)=>s+ +e.paid,0);
+ $('totalCredit').textContent=money(credit);$('totalPaid').textContent=money(paid);$('netMovement').textContent=money(credit-paid);
+ $('outstanding').textContent=money(shops.reduce((s,x)=>s+balanceFor(x.id),0));
+ $('shopCount').textContent=shops.length+' shop'+(shops.length===1?'':'s');
+ $('shopList').innerHTML=`<button class="shop ${selected==='all'?'active':''}" onclick="selectShop('all')"><span><div class="shop-name">All shops</div><div class="shop-meta">Combined accounts</div></span><span class="shop-bal">${money(shops.reduce((s,x)=>s+balanceFor(x.id),0))}</span></button>`+
+ (shops.length?shops.map(s=>`<button class="shop ${selected===s.id?'active':''}" onclick="selectShop('${s.id}')"><span style="min-width:0"><div class="shop-name">${esc(s.name)}</div><div class="shop-meta">${esc(s.note||'Shop account')}</div></span><span class="shop-bal">${money(balanceFor(s.id))}</span></button>`).join(''):'<div class="empty">No shop accounts yet.<br>Add your first shop to begin.</div>');
+ let shop=shops.find(s=>s.id===selected);$('selectedShopName').textContent=shop?shop.name:'All shops';$('selectedShopSub').textContent=shop?(shop.note||'Individual shop ledger'):'Combined ledger activity';$('editShopBtn').style.display=shop?'inline-block':'none';$('deleteShopBtn').style.display=shop?'inline-block':'none';
+ const ids=shop?[shop.id]:shops.map(s=>s.id), all=[];
+ ids.forEach(id=>{let bal=0;shopEntries(id).forEach(e=>{bal+=Number(e.credit||0)-Number(e.paid||0);if(dateOk(e.date))all.push({...e,balance:bal,shopName:shops.find(s=>s.id===id)?.name||'Deleted shop'})})});
+ all.sort((a,b)=>b.date.localeCompare(a.date)||b.createdAt-a.createdAt);
+ $('ledgerRows').innerHTML=all.length?all.map(e=>`<tr><td>${pretty(e.date)}</td><td>${esc(e.description||e.shopName)}${shop?'':'<div style="font-size:10px;color:#858b96">'+esc(e.shopName)+'</div>'}</td><td class="num credit">${e.credit?money(e.credit):'—'}</td><td class="num paid">${e.paid?money(e.paid):'—'}</td><td class="num balance">${money(e.balance)}</td><td><div class="row-actions"><button class="btn small ghost" onclick="editEntry('${e.id}')">Edit</button><button class="btn small danger" onclick="deleteEntry('${e.id}')">×</button></div></td></tr>`).join(''):'<tr><td colspan="6"><div class="empty">No ledger entries for this date range.</div></td></tr>';
+ $('ledgerFoot').textContent='Showing '+all.length+' entr'+(all.length===1?'y':'ies')+'. Running balance is all-time and calculated chronologically: previous balance + credit − paid.';
+}
+function pretty(d){return new Date(d+'T00:00:00').toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'})}
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function selectShop(id){selected=id;render()}
+function openShopModal(){editingShop=null;$('shopModalTitle').textContent='Add shop account';$('shopNameInput').value='';$('shopNoteInput').value='';$('shopOverlay').classList.add('show')}
+function editSelectedShop(){let s=db.shops.find(x=>x.id===selected);if(!s)return;editingShop=s.id;$('shopModalTitle').textContent='Edit shop account';$('shopNameInput').value=s.name;$('shopNoteInput').value=s.note||'';$('shopOverlay').classList.add('show')}
+async function saveShop(){let name=$('shopNameInput').value.trim();if(!name)return alert('Enter a shop name.');let shop;if(editingShop){shop=db.shops.find(x=>x.id===editingShop);shop.name=name;shop.note=$('shopNoteInput').value.trim()}else{shop={id:crypto.randomUUID(),name,note:$('shopNoteInput').value.trim()};db.shops.push(shop);selected=shop.id}try{await cloudUpsertShop(shop);closeModal('shopOverlay');persist();if(cloudMode)status('Shop account saved to Supabase.',true)}catch(e){alert('Could not save shop online: '+e.message)}}
+async function deleteSelectedShop(){if(selected==='all')return;let s=db.shops.find(x=>x.id===selected);if(!s)return;if(!confirm('Delete '+s.name+' and all its ledger entries? This cannot be undone.'))return;try{await cloudDeleteShop(s.id);db.entries=db.entries.filter(e=>e.shopId!==s.id);db.shops=db.shops.filter(x=>x.id!==s.id);selected='all';persist();if(cloudMode)status('Shop and its ledger deleted from Supabase.',true)}catch(e){alert('Could not delete shop: '+e.message)}}
+function openEntryModal(){if(!db.shops.length)return alert('Add a shop account first.');editingEntry=null;$('entryModalTitle').textContent='Add ledger entry';$('entryShop').innerHTML=db.shops.map(s=>`<option value="${s.id}">${esc(s.name)}</option>`).join('');$('entryShop').value=selected==='all'?db.shops[0].id:selected;$('entryDate').value=today();$('entryDesc').value='';$('entryCredit').value='';$('entryPaid').value='';$('entryOverlay').classList.add('show')}
+function editEntry(id){let e=db.entries.find(x=>x.id===id);if(!e)return;editingEntry=id;$('entryModalTitle').textContent='Edit ledger entry';$('entryShop').innerHTML=db.shops.map(s=>`<option value="${s.id}">${esc(s.name)}</option>`).join('');$('entryShop').value=e.shopId;$('entryDate').value=e.date;$('entryDesc').value=e.description||'';$('entryCredit').value=e.credit||'';$('entryPaid').value=e.paid||'';$('entryOverlay').classList.add('show')}
+async function saveEntry(){let shopId=$('entryShop').value,date=$('entryDate').value,credit=Number($('entryCredit').value||0),paid=Number($('entryPaid').value||0);if(!date)return alert('Choose a date.');if(credit<0||paid<0||(!credit&&!paid))return alert('Enter a credit or paid amount greater than zero.');let data={shopId,date,description:$('entryDesc').value.trim(),credit,paid};let entry;if(editingEntry){entry=db.entries.find(e=>e.id===editingEntry);Object.assign(entry,data)}else{entry={id:crypto.randomUUID(),...data,createdAt:Date.now()};db.entries.push(entry)}try{await cloudUpsertEntry(entry);closeModal('entryOverlay');persist();if(cloudMode)status('Ledger entry saved to Supabase.',true)}catch(e){alert('Could not save entry online: '+e.message)}}
+async function deleteEntry(id){if(confirm('Delete this ledger entry?')){try{await cloudDeleteEntry(id);db.entries=db.entries.filter(e=>e.id!==id);persist();if(cloudMode)status('Ledger entry deleted from Supabase.',true)}catch(e){alert('Could not delete entry online: '+e.message)}}}
+function closeModal(id){$(id).classList.remove('show')}
+function clearDates(){$('fromDate').value='';$('toDate').value='';render()}
+function setPreset(preset){activePreset=preset;document.querySelectorAll('.custom-date').forEach(el=>el.style.display=preset==='custom'?'flex':'none');render()}
+$('datePreset').addEventListener('change',e=>setPreset(e.target.value));
+$('fromDate').addEventListener('change',render);$('toDate').addEventListener('change',render);
+function clearDates(){ $('datePreset').value='today'; setPreset('today'); }
+function exportData(){let blob=new Blob([JSON.stringify({...db,exportedAt:new Date().toISOString()},null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='shop-ledger-backup-'+today()+'.json';a.click();URL.revokeObjectURL(a.href)}
+function importData(ev){let f=ev.target.files[0];if(!f)return;let r=new FileReader();r.onload=()=>{try{let x=JSON.parse(r.result);if(!Array.isArray(x.shops)||!Array.isArray(x.entries))throw Error();if(!confirm('Import this backup? This will replace the current data on this browser.'))return;db={shops:x.shops,entries:x.entries};selected='all';persist();alert('Backup imported.')}catch(e){alert('This does not look like a valid Shop Ledger backup.')}ev.target.value=''};r.readAsText(f)}
+$('datePreset').value='today';
+setPreset('today');
+if(savedConfig.url&&savedConfig.key){$('connectionPanel').style.display='none';connectSupabase();}
+</script>
+</body></html>
