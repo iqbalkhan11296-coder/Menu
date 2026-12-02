@@ -25,7 +25,7 @@ button,input,select,textarea{font:inherit}button{cursor:pointer;border:0;border-
 <body>
 <header class="top"><div class="brand"><div class="mark">₹</div><div><h1>SHOP LEDGER</h1><p>Credit · Payments · Outstanding balance</p></div></div><div class="top-actions"><button onclick="exportData()">Export backup</button><button onclick="document.getElementById('importFile').click()">Import backup</button><button class="primary" onclick="openShopModal()">＋ Add shop</button><input id="importFile" type="file" accept="application/json" hidden onchange="importData(event)"></div></header>
 <main class="wrap">
- <div id="syncStatus" class="notice" style="margin-bottom:14px">Connecting to your Supabase database…</div>
+ <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:14px"><div id="syncStatus" class="notice" style="flex:1;min-width:220px">Preparing Supabase connection…</div><button class="btn ghost small" type="button" onclick="connectSupabase()">Retry connection</button></div>
  <div id="connectionPanel" style="display:none">
   <input id="supabaseUrl" type="hidden">
   <input id="supabaseKey" type="hidden">
@@ -59,26 +59,40 @@ const SUPABASE_URL='https://ucqeyhcycwksiubmlilg.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY='sb_publishable_YdIvl7IqdpT0UZOHBumEiw_ZThYEsgV';
 let db=JSON.parse(localStorage.getItem(KEY)||'{"shops":[],"entries":[]}'), selected='all', editingShop=null, editingEntry=null, activePreset='today', supabase=null, cloudMode=false, busy=false;
 const $=id=>document.getElementById(id), money=n=>'₹'+Number(n||0).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
-const savedConfig=JSON.parse(localStorage.getItem(CFG)||'{}');
-$('supabaseUrl').value=savedConfig.url||SUPABASE_URL;
-$('supabaseKey').value=savedConfig.key||SUPABASE_PUBLISHABLE_KEY;
+// Always use the credentials supplied for this project. Older cached credentials
+// from previous attempts must not override the current publishable key.
+localStorage.removeItem(CFG);
+$('supabaseUrl').value=SUPABASE_URL;
+$('supabaseKey').value=SUPABASE_PUBLISHABLE_KEY;
 const today=()=>new Date().toLocaleDateString('en-CA');
 function persist(){localStorage.setItem(KEY,JSON.stringify(db));render()} 
 function status(msg,ok=false){$('syncStatus').textContent=msg;$('syncStatus').style.background=ok?'#eaf7f0':'#f5f2fc';$('syncStatus').style.color=ok?'#176b4d':'#5c4a88'}
 function toggleConnection(){}
 async function connectSupabase(){
+ if(busy)return;
  const url=$('supabaseUrl').value.trim(), key=$('supabaseKey').value.trim();
- if(!url||!key)return alert('Enter your Supabase Project URL and anon/publishable key.');
+ if(!url||!key){status('Connection setup error: Supabase URL or publishable key is missing.');return;}
+ if(!window.supabase||typeof window.supabase.createClient!=='function'){
+  status('Connection failed: the Supabase JavaScript library did not load. Check internet access, then tap Retry connection.');return;
+ }
+ busy=true;status('Connecting to Supabase… checking database access.');
+ let timeoutId;
  try{
-  supabase=window.supabase.createClient(url,key);status('Connecting to Supabase…');
-  const {data:shops,error:se}=await supabase.from('shop_accounts').select('*').order('created_at');
-  if(se)throw se;
-  const {data:entries,error:ee}=await supabase.from('shop_ledger_entries').select('*').order('entry_date');
-  if(ee)throw ee;
+  supabase=window.supabase.createClient(url,key,{auth:{persistSession:false},global:{headers:{'X-Client-Info':'shop-ledger-web'}}});
+  const timeout=new Promise((_,reject)=>{timeoutId=setTimeout(()=>reject(new Error('Connection timed out after 12 seconds. The browser could not get a response from Supabase. Check internet access, project status, URL/key, and API access.')),12000)});
+  const load=async()=>{
+   const {data:shops,error:se}=await supabase.from('shop_accounts').select('*').order('created_at');
+   if(se)throw new Error('shop_accounts: '+se.message);
+   const {data:entries,error:ee}=await supabase.from('shop_ledger_entries').select('*').order('entry_date');
+   if(ee)throw new Error('shop_ledger_entries: '+ee.message);
+   return {shops,entries};
+  };
+  const {shops,entries}=await Promise.race([load(),timeout]);
   db={shops:(shops||[]).map(s=>({id:s.id,name:s.shop_name,note:s.note||''})),entries:(entries||[]).map(e=>({id:e.id,shopId:e.shop_id,date:e.entry_date,description:e.description||'',credit:Number(e.credit_amount||0),paid:Number(e.paid_amount||0),createdAt:new Date(e.created_at||e.entry_date).getTime()}))};
   cloudMode=true;localStorage.setItem(CFG,JSON.stringify({url,key}));persist();status('Connected to Supabase — changes are saved online and shared across devices.',true);
   $('connectionPanel').style.display='none';
- }catch(err){supabase=null;cloudMode=false;status('Connection failed: '+(err.message||String(err)));alert('Could not connect. Make sure you have run the supplied SQL and enabled the policies.\n\n'+(err.message||err))}
+ }catch(err){supabase=null;cloudMode=false;status('Connection failed: '+(err.message||String(err))+' Tap Retry connection after fixing it.');}
+ finally{if(timeoutId)clearTimeout(timeoutId);busy=false;}
 }
 function disconnectSupabase(){supabase=null;cloudMode=false;localStorage.removeItem(CFG);status('Using this browser’s local storage.');}
 async function cloudUpsertShop(shop){
@@ -141,6 +155,8 @@ function exportData(){let blob=new Blob([JSON.stringify({...db,exportedAt:new Da
 function importData(ev){let f=ev.target.files[0];if(!f)return;let r=new FileReader();r.onload=()=>{try{let x=JSON.parse(r.result);if(!Array.isArray(x.shops)||!Array.isArray(x.entries))throw Error();if(!confirm('Import this backup? This will replace the current data on this browser.'))return;db={shops:x.shops,entries:x.entries};selected='all';persist();alert('Backup imported.')}catch(e){alert('This does not look like a valid Shop Ledger backup.')}ev.target.value=''};r.readAsText(f)}
 $('datePreset').value='today';
 setPreset('today');
-if(($('supabaseUrl').value)&&($('supabaseKey').value)){$('connectionPanel').style.display='none';connectSupabase();}
+$('connectionPanel').style.display='none';
+if(SUPABASE_URL && SUPABASE_PUBLISHABLE_KEY){connectSupabase();}
+else{status('Connection setup error: Supabase URL or publishable key is missing.');}
 </script>
 </body></html>
