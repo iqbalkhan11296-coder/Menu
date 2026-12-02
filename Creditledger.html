@@ -25,18 +25,11 @@ button,input,select,textarea{font:inherit}button{cursor:pointer;border:0;border-
 <body>
 <header class="top"><div class="brand"><div class="mark">₹</div><div><h1>SHOP LEDGER</h1><p>Credit · Payments · Outstanding balance</p></div></div><div class="top-actions"><button onclick="exportData()">Export backup</button><button onclick="document.getElementById('importFile').click()">Import backup</button><button class="primary" onclick="openShopModal()">＋ Add shop</button><input id="importFile" type="file" accept="application/json" hidden onchange="importData(event)"></div></header>
 <main class="wrap">
- <div id="syncStatus" class="notice" style="margin-bottom:14px">Supabase is not configured yet — using this browser's local storage. Add your Project URL and anon key in the connection settings.</div>
- <section class="panel" style="margin-bottom:16px">
-  <div class="panel-head"><h3>Supabase connection</h3><button class="btn ghost small" onclick="toggleConnection()">Connection settings</button></div>
-  <div id="connectionPanel" class="panel-body" style="display:none">
-   <div class="form-grid">
-    <div class="field wide"><label>PROJECT URL</label><input id="supabaseUrl" type="url" placeholder="https://your-project.supabase.co"></div>
-    <div class="field wide"><label>ANON / PUBLISHABLE KEY</label><input id="supabaseKey" type="password" placeholder="Paste your Supabase anon or publishable key"></div>
-   </div>
-   <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn primary" onclick="connectSupabase()">Connect & sync</button><button class="btn ghost" onclick="disconnectSupabase()">Use local storage</button></div>
-   <div class="footnote" style="padding-left:0">The URL and anon key are saved in this browser. Never paste a service_role or secret key here.</div>
-  </div>
- </section>
+ <div id="syncStatus" class="notice" style="margin-bottom:14px">Connecting to your Supabase database…</div>
+ <div id="connectionPanel" style="display:none">
+  <input id="supabaseUrl" type="hidden">
+  <input id="supabaseKey" type="hidden">
+ </div>
  <div class="toolbar"><div><div class="eyebrow">Overview</div><h2>Credit & balance tracker</h2></div><div class="filters"><div class="field"><label>DATE FILTER</label><select id="datePreset"><option value="today">Today</option><option value="yesterday">Yesterday</option><option value="7days">Last 7 days</option><option value="month">This month</option><option value="custom">Custom range</option><option value="all">All time</option></select></div><div class="field custom-date" style="display:none"><label>FROM DATE</label><input type="date" id="fromDate"></div><div class="field custom-date" style="display:none"><label>TO DATE</label><input type="date" id="toDate"></div></div></div>
  <section class="stats">
   <div class="stat purple"><div class="label">Total credit given</div><div class="value" id="totalCredit">₹0.00</div><div class="hint">Within selected date range</div></div>
@@ -72,7 +65,7 @@ $('supabaseKey').value=savedConfig.key||SUPABASE_PUBLISHABLE_KEY;
 const today=()=>new Date().toLocaleDateString('en-CA');
 function persist(){localStorage.setItem(KEY,JSON.stringify(db));render()} 
 function status(msg,ok=false){$('syncStatus').textContent=msg;$('syncStatus').style.background=ok?'#eaf7f0':'#f5f2fc';$('syncStatus').style.color=ok?'#176b4d':'#5c4a88'}
-function toggleConnection(){const p=$('connectionPanel');p.style.display=p.style.display==='none'?'block':'none'}
+function toggleConnection(){}
 async function connectSupabase(){
  const url=$('supabaseUrl').value.trim(), key=$('supabaseKey').value.trim();
  if(!url||!key)return alert('Enter your Supabase Project URL and anon/publishable key.');
