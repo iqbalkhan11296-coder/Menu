@@ -60,11 +60,15 @@ button,input,select,textarea{font:inherit}button{cursor:pointer;border:0;border-
  </div><div class="modal-actions"><button class="btn ghost" onclick="closeModal('entryOverlay')">Cancel</button><button class="btn primary" onclick="saveEntry()">Save entry</button></div></div></div>
 <script>
 const KEY='shop_ledger_v1', CFG='shop_ledger_supabase_config';
+// Supabase project connection supplied by the owner.
+// Publishable keys are intended for client-side use; protect data with appropriate RLS/auth.
+const SUPABASE_URL='https://ucqeyhcycwksiubmlilg.supabase.co';
+const SUPABASE_PUBLISHABLE_KEY='sb_publishable_YdIvl7IqdpT0UZOHBumEiw_ZThYEsgV';
 let db=JSON.parse(localStorage.getItem(KEY)||'{"shops":[],"entries":[]}'), selected='all', editingShop=null, editingEntry=null, activePreset='today', supabase=null, cloudMode=false, busy=false;
 const $=id=>document.getElementById(id), money=n=>'₹'+Number(n||0).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
 const savedConfig=JSON.parse(localStorage.getItem(CFG)||'{}');
-if(savedConfig.url)$('supabaseUrl').value=savedConfig.url;
-if(savedConfig.key)$('supabaseKey').value=savedConfig.key;
+$('supabaseUrl').value=savedConfig.url||SUPABASE_URL;
+$('supabaseKey').value=savedConfig.key||SUPABASE_PUBLISHABLE_KEY;
 const today=()=>new Date().toLocaleDateString('en-CA');
 function persist(){localStorage.setItem(KEY,JSON.stringify(db));render()} 
 function status(msg,ok=false){$('syncStatus').textContent=msg;$('syncStatus').style.background=ok?'#eaf7f0':'#f5f2fc';$('syncStatus').style.color=ok?'#176b4d':'#5c4a88'}
@@ -144,6 +148,6 @@ function exportData(){let blob=new Blob([JSON.stringify({...db,exportedAt:new Da
 function importData(ev){let f=ev.target.files[0];if(!f)return;let r=new FileReader();r.onload=()=>{try{let x=JSON.parse(r.result);if(!Array.isArray(x.shops)||!Array.isArray(x.entries))throw Error();if(!confirm('Import this backup? This will replace the current data on this browser.'))return;db={shops:x.shops,entries:x.entries};selected='all';persist();alert('Backup imported.')}catch(e){alert('This does not look like a valid Shop Ledger backup.')}ev.target.value=''};r.readAsText(f)}
 $('datePreset').value='today';
 setPreset('today');
-if(savedConfig.url&&savedConfig.key){$('connectionPanel').style.display='none';connectSupabase();}
+if(($('supabaseUrl').value)&&($('supabaseKey').value)){$('connectionPanel').style.display='none';connectSupabase();}
 </script>
 </body></html>
